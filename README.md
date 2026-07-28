@@ -1,13 +1,13 @@
-# 🌦️ Weather Brasil — Site de Meteorologia & OpenWeather API
+# 🌦️ Weather World — Site de Meteorologia & OpenWeather API
 
-O **Weather Brasil** é uma aplicação web de meteorologia moderna, intuitiva e responsiva que permite pesquisar municípios e cidades brasileiras e visualizar informações climáticas em tempo real sobre um **mapa interativo do Brasil (Leaflet.js)** com integração direta à **API OpenWeather**.
+O **Weather World** é uma aplicação web de meteorologia moderna, intuitiva e responsiva que permite pesquisar municípios e cidades brasileiras e visualizar informações climáticas em tempo real sobre um **mapa interativo do Mundo (Leaflet.js)** com integração direta à **API OpenWeather**.
 
 ---
 
 ## 🚀 Funcionalidades
 
-- 🔍 **Busca de Cidades Brasileiras**: Pesquise por capitais, cidades ou municípios do Brasil.
-- 🗺️ **Mapa Interativo do Brasil**: Visualização espacial com biblioteca Leaflet.js, marcadores animados e navegação suave (`flyTo`).
+- 🔍 **Busca de Cidades do Mundo**: Pesquise por capitais, cidades ou municípios do Mundo.
+- 🗺️ **Mapa Interativo do Mundo**: Visualização espacial com biblioteca Leaflet.js, marcadores animados e navegação suave (`flyTo`).
 - 🌡️ **Dados Climáticos Completos**:
   - Temperatura Atual (°C)
   - Temperatura Máxima e Mínima (°C)
