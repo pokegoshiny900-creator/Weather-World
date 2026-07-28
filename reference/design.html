@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Brasil - Previsão do Tempo</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#0369a1',
+                            900: '#0c4a6e',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Leaflet CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    
+    <!-- Font Awesome for Weather Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Custom Styling & Leaflet Overrides -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        /* Map Customization */
+        #map {
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Glassmorphism Panel Overlay */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+        }
+
+        /* Hide leaflet default controls styling tweaks */
+        .leaflet-touch .leaflet-control-layers, 
+        .leaflet-touch .leaflet-control-zoom {
+            border: none !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+            border-radius: 12px !important;
+            overflow: hidden;
+        }
+
+        /* Custom Scrollbar for weather panel if needed */
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background-color: rgba(156, 163, 175, 0.5);
+            border-radius: 3px;
+        }
+
+        /* Mobile Drawer Transition */
+        .mobile-panel-transition {
+            transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+
+<body class="h-full flex flex-col bg-slate-100 text-slate-800 antialiased selection:bg-sky-500 selection:text-white">
+
+    <!-- CABEÇALHO (HEADER) -->
+    <header class="bg-gradient-to-r from-sky-700 via-sky-600 to-blue-700 text-white shadow-lg relative z-20 shrink-0">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-4">
+            
+            <!-- Logo e Nome do Site -->
+            <div class="flex items-center justify-between w-full sm:w-auto">
+                <div class="flex items-center space-x-2.5 cursor-pointer group" onclick="resetToBrazil()">
+                    <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform duration-200 border border-white/20">
+                        <span class="text-xl sm:text-3xl filter drop-shadow-md">☀</span>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight flex items-center gap-1 font-sans">
+                            Weather <span class="text-sky-200">Brasil</span>
+                        </h1>
+                        <p class="text-[10px] sm:text-xs text-sky-100/80 font-medium hidden sm:block">Monitoramento de Clima em Tempo Real</p>
+                    </div>
+                </div>
+
+                <!-- Botão de alternar painel no Mobile -->
+                <button 
+                    onclick="toggleMobilePanel()"
+                    class="sm:hidden px-3 py-1.5 bg-white/15 active:bg-white/30 rounded-lg text-xs font-medium border border-white/20 flex items-center gap-1.5"
+                    aria-label="Alternar Visão de Clima"
+                >
+                    <i class="fa-solid fa-cloud-sun text-amber-300"></i>
+                    <span id="mobile-toggle-text">Ver Clima</span>
+                </button>
+            </div>
+
+            <!-- Barra de Pesquisa -->
+            <form id="search-form" class="w-full sm:w-auto flex items-center gap-1.5 sm:gap-2 max-w-md">
+                <div class="relative w-full sm:w-72 md:w-80">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-sky-300">
+                        <i class="fa-solid fa-magnifying-glass text-xs sm:text-sm"></i>
+                    </div>
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="Pesquise uma cidade..." 
+                        class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl bg-white/15 backdrop-blur-md border border-white/30 text-white placeholder-sky-100/70 focus:outline-none focus:ring-2 focus:ring-white/80 focus:bg-white/20 transition-all font-medium"
+                        autocomplete="off"
+                        required
+                    />
+                </div>
+                <button 
+                    type="submit" 
+                    class="px-3.5 sm:px-5 py-2 sm:py-2.5 bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-slate-900 font-bold rounded-xl shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-1.5 text-xs sm:text-sm whitespace-nowrap"
+                >
+                    <span>Pesquisar</span>
+                    <i class="fa-solid fa-arrow-right text-[10px] sm:text-xs"></i>
+                </button>
+            </form>
+            
+        </div>
+    </header>
+
+    <!-- CORPO DA PÁGINA (MAIN CONTENT) -->
+    <main class="relative flex-1 w-full h-full overflow-hidden">
+        
+        <!-- PAINEL DE INFORMAÇÕES CLIMÁTICAS (MOBILE DRAWER / DESKTOP FLOATING CARD) -->
+        <div 
+            id="weather-panel-wrapper" 
+            class="fixed sm:absolute bottom-0 inset-x-0 sm:top-4 sm:left-6 sm:right-auto z-30 sm:z-10 sm:w-96 max-h-[85vh] sm:max-h-[calc(100vh-140px)] transform translate-y-[calc(100%-80px)] sm:translate-y-0 mobile-panel-transition pointer-events-auto"
+        >
+            <div id="weather-card" class="glass-panel rounded-t-3xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl transition-all duration-300 border border-white/80 flex flex-col">
+                
+                <!-- Handle Bar para Mobile (Arrastar / Clicar) -->
+                <div 
+                    onclick="toggleMobilePanel()" 
+                    class="sm:hidden w-full flex flex-col items-center pb-2 cursor-pointer touch-manipulation select-none"
+                >
+                    <div class="w-12 h-1.5 bg-slate-300/80 rounded-full mb-1"></div>
+                    <div class="flex items-center gap-1 text-[11px] font-semibold text-sky-700 uppercase tracking-wider">
+                        <span id="drawer-handle-label">Toque para Expandir</span>
+                        <i id="drawer-handle-icon" class="fa-solid fa-chevron-up text-xs transition-transform duration-300"></i>
+                    </div>
+                </div>
+
+                <!-- Scrollable Container inside Card for Small Screens -->
+                <div class="overflow-y-auto custom-scroll max-h-[70vh] sm:max-h-none pr-0.5">
+                    
+                    <!-- City Title & Region -->
+                    <div class="flex items-start justify-between border-b border-slate-200/60 pb-2.5 mb-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-location-dot text-red-500 text-base sm:text-lg"></i>
+                                <h2 id="weather-city" class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Brasília</h2>
+                            </div>
+                            <p id="weather-state" class="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider pl-5 sm:pl-6">Distrito Federal, Brasil</p>
+                        </div>
+                        <span id="weather-time" class="text-[10px] sm:text-xs bg-sky-100 text-sky-800 font-semibold px-2.5 py-1 rounded-full">
+                            Hoje
+                        </span>
+                    </div>
+
+                    <!-- Main Temperature & Icon Section -->
+                    <div class="flex items-center justify-between my-2 bg-gradient-to-br from-sky-500/10 to-blue-600/10 p-3.5 sm:p-4 rounded-2xl border border-sky-200/50">
+                        <div class="flex flex-col">
+                            <span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500">Temperatura Atual</span>
+                            <div class="flex items-baseline gap-1 mt-0.5">
+                                <span id="weather-temp" class="text-4xl sm:text-5xl font-black text-slate-900 tracking-tight">27</span>
+                                <span class="text-xl sm:text-2xl font-bold text-sky-600">°C</span>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <div id="weather-icon-wrapper" class="text-4xl sm:text-5xl text-amber-500 filter drop-shadow-md transform hover:scale-110 transition-transform">
+                                <i id="weather-icon" class="fa-solid fa-sun"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Weather Description Condition -->
+                    <div class="text-center my-2.5 bg-white/60 py-2 px-3 rounded-xl border border-slate-200/50">
+                        <p class="text-[10px] sm:text-xs text-slate-500 font-medium">Condição do Clima</p>
+                        <p id="weather-condition" class="text-xs sm:text-base font-bold text-sky-900 capitalize">Ensolarado com Poucas Nuvens</p>
+                    </div>
+
+                    <!-- Metrics Grid: Max, Min, Humidity, Wind -->
+                    <div class="grid grid-cols-2 gap-2.5 sm:gap-3 mt-3">
+                        
+                        <!-- Temp Máxima -->
+                        <div class="bg-white/70 p-2.5 sm:p-3 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-2.5">
+                            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-red-100 text-red-600 flex items-center justify-center font-bold text-sm sm:text-base shrink-0">
+                                🔺
+                            </div>
+                            <div>
+                                <p class="text-[10px] font-semibold text-slate-500 uppercase">Máxima</p>
+                                <p id="weather-max" class="text-sm sm:text-base font-bold text-slate-800">30°C</p>
+                            </div>
+                        </div>
+
+                        <!-- Temp Mínima -->
+                        <div class="bg-white/70 p-2.5 sm:p-3 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-2.5">
+                            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-sm sm:text-base shrink-0">
+                                🔻
+                            </div>
+                            <div>
+                                <p class="text-[10px] font-semibold text-slate-500 uppercase">Mínima</p>
+                                <p id="weather-min" class="text-sm sm:text-base font-bold text-slate-800">18°C</p>
+                            </div>
+                        </div>
+
+                        <!-- Umidade -->
+                        <div class="bg-white/70 p-2.5 sm:p-3 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-2.5">
+                            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center font-bold text-sm sm:text-base shrink-0">
+                                💧
+                            </div>
+                            <div>
+                                <p class="text-[10px] font-semibold text-slate-500 uppercase">Umidade</p>
+                                <p id="weather-humidity" class="text-sm sm:text-base font-bold text-slate-800">55%</p>
+                            </div>
+                        </div>
+
+                        <!-- Vento -->
+                        <div class="bg-white/70 p-2.5 sm:p-3 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-2.5">
+                            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-teal-100 text-teal-600 flex items-center justify-center font-bold text-sm sm:text-base shrink-0">
+                                🌬
+                            </div>
+                            <div>
+                                <p class="text-[10px] font-semibold text-slate-500 uppercase">Vento</p>
+                                <p id="weather-wind" class="text-sm sm:text-base font-bold text-slate-800">14 km/h</p>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Quick Select Cities Horizontal Slider for Mobile -->
+                    <div class="mt-3.5 pt-2.5 border-t border-slate-200/60">
+                        <p class="text-[10px] sm:text-[11px] text-slate-500 font-semibold mb-2 uppercase tracking-wider">Cidades em Destaque</p>
+                        <div class="flex overflow-x-auto gap-1.5 pb-1 custom-scroll" id="quick-cities">
+                            <button onclick="selectCity('São Paulo')" class="text-xs bg-slate-200/80 active:bg-sky-600 active:text-white sm:hover:bg-sky-600 sm:hover:text-white text-slate-700 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors">São Paulo</button>
+                            <button onclick="selectCity('Rio de Janeiro')" class="text-xs bg-slate-200/80 active:bg-sky-600 active:text-white sm:hover:bg-sky-600 sm:hover:text-white text-slate-700 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors">Rio de Janeiro</button>
+                            <button onclick="selectCity('Brasília')" class="text-xs bg-slate-200/80 active:bg-sky-600 active:text-white sm:hover:bg-sky-600 sm:hover:text-white text-slate-700 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors">Brasília</button>
+                            <button onclick="selectCity('Salvador')" class="text-xs bg-slate-200/80 active:bg-sky-600 active:text-white sm:hover:bg-sky-600 sm:hover:text-white text-slate-700 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors">Salvador</button>
+                            <button onclick="selectCity('Manaus')" class="text-xs bg-slate-200/80 active:bg-sky-600 active:text-white sm:hover:bg-sky-600 sm:hover:text-white text-slate-700 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors">Manaus</button>
+                            <button onclick="selectCity('Porto Alegre')" class="text-xs bg-slate-200/80 active:bg-sky-600 active:text-white sm:hover:bg-sky-600 sm:hover:text-white text-slate-700 px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors">Porto Alegre</button>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+        <!-- MAPA DO BRASIL -->
+        <div id="map" class="bg-slate-200"></div>
+
+        <!-- Custom Notification Toast -->
+        <div id="toast" class="fixed bottom-20 sm:bottom-12 right-4 sm:right-6 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl z-50 hidden flex items-center gap-3 border border-slate-700 transition-all transform translate-y-2">
+            <i class="fa-solid fa-circle-info text-sky-400"></i>
+            <span id="toast-message" class="text-xs sm:text-sm font-medium"></span>
+        </div>
+    </main>
+
+    <!-- RODAPÉ (FOOTER) -->
+    <footer class="bg-slate-900 text-slate-400 py-2.5 px-4 text-center text-[11px] sm:text-xs border-t border-slate-800 z-20 shrink-0">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5">
+            <p class="font-medium text-slate-300">
+                Desenvolvido utilizando <span class="text-sky-400 font-semibold">OpenWeather API</span>
+            </p>
+            <p class="text-slate-500">
+                Weather Brasil &copy; <span id="current-year"></span> - Todos os direitos reservados.
+            </p>
+        </div>
+    </footer>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        document.getElementById('current-year').textContent = new Date().getFullYear();
+
+        // Mobile drawer state
+        let isMobilePanelExpanded = false;
+
+        function toggleMobilePanel() {
+            const wrapper = document.getElementById('weather-panel-wrapper');
+            const toggleText = document.getElementById('mobile-toggle-text');
+            const handleLabel = document.getElementById('drawer-handle-label');
+            const handleIcon = document.getElementById('drawer-handle-icon');
+
+            isMobilePanelExpanded = !isMobilePanelExpanded;
+
+            if (isMobilePanelExpanded) {
+                wrapper.classList.remove('translate-y-[calc(100%-80px)]');
+                wrapper.classList.add('translate-y-0');
+                if (toggleText) toggleText.textContent = "Ver Mapa";
+                if (handleLabel) handleLabel.textContent = "Recolher Clima";
+                if (handleIcon) handleIcon.classList.add('rotate-180');
+            } else {
+                wrapper.classList.remove('translate-y-0');
+                wrapper.classList.add('translate-y-[calc(100%-80px)]');
+                if (toggleText) toggleText.textContent = "Ver Clima";
+                if (handleLabel) handleLabel.textContent = "Toque para Expandir";
+                if (handleIcon) handleIcon.classList.remove('rotate-180');
+            }
+        }
+
+        // Database of Brazilian capitals/cities with mock dynamic weather data
+        const citiesData = {
+            "brasilia": {
+                name: "Brasília",
+                state: "Distrito Federal, Brasil",
+                lat: -15.7975,
+                lng: -47.8919,
+                temp: 27,
+                max: 30,
+                min: 18,
+                humidity: "55%",
+                wind: "14 km/h",
+                condition: "Ensolarado com Poucas Nuvens",
+                iconClass: "fa-solid fa-sun text-amber-500"
+            },
+            "sao paulo": {
+                name: "São Paulo",
+                state: "São Paulo, Brasil",
+                lat: -23.5505,
+                lng: -46.6333,
+                temp: 22,
+                max: 25,
+                min: 16,
+                humidity: "78%",
+                wind: "18 km/h",
+                condition: "Nublado com Garoa",
+                iconClass: "fa-solid fa-cloud-rain text-sky-600"
+            },
+            "rio de janeiro": {
+                name: "Rio de Janeiro",
+                state: "Rio de Janeiro, Brasil",
+                lat: -22.9068,
+                lng: -43.1729,
+                temp: 31,
+                max: 34,
+                min: 24,
+                humidity: "65%",
+                wind: "12 km/h",
+                condition: "Céu Limpo e Quente",
+                iconClass: "fa-solid fa-sun text-amber-500"
+            },
+            "salvador": {
+                name: "Salvador",
+                state: "Bahia, Brasil",
+                lat: -12.9777,
+                lng: -38.5016,
+                temp: 29,
+                max: 31,
+                min: 25,
+                humidity: "72%",
+                wind: "22 km/h",
+                condition: "Parcialmente Nublado",
+                iconClass: "fa-solid fa-cloud-sun text-amber-400"
+            },
+            "manaus": {
+                name: "Manaus",
+                state: "Amazonas, Brasil",
+                lat: -3.1190,
+                lng: -60.0217,
+                temp: 33,
+                max: 36,
+                min: 26,
+                humidity: "82%",
+                wind: "8 km/h",
+                condition: "Pancadas de Chuva Tropicais",
+                iconClass: "fa-solid fa-cloud-showers-heavy text-blue-600"
+            },
+            "porto alegre": {
+                name: "Porto Alegre",
+                state: "Rio Grande do Sul, Brasil",
+                lat: -30.0346,
+                lng: -51.2177,
+                temp: 19,
+                max: 22,
+                min: 13,
+                humidity: "80%",
+                wind: "16 km/h",
+                condition: "Chuvoso e Frio",
+                iconClass: "fa-solid fa-cloud-bolt text-indigo-600"
+            },
+            "curitiba": {
+                name: "Curitiba",
+                state: "Paraná, Brasil",
+                lat: -25.4284,
+                lng: -49.2733,
+                temp: 17,
+                max: 20,
+                min: 11,
+                humidity: "85%",
+                wind: "15 km/h",
+                condition: "Nublado",
+                iconClass: "fa-solid fa-cloud text-slate-500"
+            },
+            "belem": {
+                name: "Belém",
+                state: "Pará, Brasil",
+                lat: -1.4558,
+                lng: -48.4902,
+                temp: 30,
+                max: 33,
+                min: 24,
+                humidity: "88%",
+                wind: "10 km/h",
+                condition: "Chuva Forte à Tarde",
+                iconClass: "fa-solid fa-cloud-showers-heavy text-blue-500"
+            },
+            "fortaleza": {
+                name: "Fortaleza",
+                state: "Ceará, Brasil",
+                lat: -3.7319,
+                lng: -38.5267,
+                temp: 30,
+                max: 32,
+                min: 26,
+                humidity: "68%",
+                wind: "25 km/h",
+                condition: "Ventos Fortes e Sol",
+                iconClass: "fa-solid fa-wind text-sky-500"
+            },
+            "recife": {
+                name: "Recife",
+                state: "Pernambuco, Brasil",
+                lat: -8.0476,
+                lng: -34.8770,
+                temp: 28,
+                max: 30,
+                min: 24,
+                humidity: "75%",
+                wind: "20 km/h",
+                condition: "Parcialmente Nublado",
+                iconClass: "fa-solid fa-cloud-sun text-amber-400"
+            }
+        };
+
+        let map;
+        const markersMap = {};
+
+        window.onload = function() {
+            // Adjust zoom level dynamically depending on screen size
+            const initialZoom = window.innerWidth < 640 ? 3.5 : 4;
+
+            // Initialize Leaflet Map centered on Brazil
+            map = L.map('map', {
+                zoomControl: false
+            }).setView([-14.2350, -51.9253], initialZoom);
+
+            // Add Zoom Control to the top-right
+            L.control.zoom({
+                position: 'topright'
+            }).addTo(map);
+
+            // Add CartoDB Positron / OpenStreetMap Clean tiles
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Add Markers for key cities in database
+            Object.keys(citiesData).forEach(key => {
+                const city = citiesData[key];
+                
+                // Custom Icon Marker
+                const customIcon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div class="w-8 h-8 rounded-full bg-sky-600 text-white flex items-center justify-center shadow-lg border-2 border-white hover:scale-125 transition-transform duration-200">
+                             <i class="fa-solid fa-temperature-half text-xs"></i>
+                           </div>`,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 32]
+                });
+
+                const marker = L.marker([city.lat, city.lng], { icon: customIcon }).addTo(map);
+                
+                marker.bindTooltip(`<b>${city.name}</b><br>${city.temp}°C`, {
+                    direction: 'top',
+                    offset: [0, -28]
+                });
+
+                marker.on('click', () => {
+                    updateWeatherPanel(city);
+                    const targetZoom = window.innerWidth < 640 ? 7 : 9;
+                    map.flyTo([city.lat, city.lng], targetZoom, { duration: 1.2 });
+                });
+
+                markersMap[key] = marker;
+            });
+
+            // Set initial weather display to Brasília
+            updateWeatherPanel(citiesData["brasilia"]);
+        };
+
+        function updateWeatherPanel(city) {
+            // Update Text Contents
+            document.getElementById('weather-city').textContent = city.name;
+            document.getElementById('weather-state').textContent = city.state;
+            document.getElementById('weather-temp').textContent = city.temp;
+            document.getElementById('weather-max').textContent = `${city.max}°C`;
+            document.getElementById('weather-min').textContent = `${city.min}°C`;
+            document.getElementById('weather-humidity').textContent = city.humidity;
+            document.getElementById('weather-wind').textContent = city.wind;
+            document.getElementById('weather-condition').textContent = city.condition;
+
+            // Update Icon
+            const iconElement = document.getElementById('weather-icon');
+            iconElement.className = city.iconClass;
+
+            // Highlight card briefly
+            const card = document.getElementById('weather-card');
+            card.classList.add('ring-2', 'ring-sky-400');
+            setTimeout(() => {
+                card.classList.remove('ring-2', 'ring-sky-400');
+            }, 600);
+        }
+
+        // Quick button selection
+        function selectCity(cityName) {
+            const key = cityName.toLowerCase();
+            if (citiesData[key]) {
+                const city = citiesData[key];
+                updateWeatherPanel(city);
+                const targetZoom = window.innerWidth < 640 ? 7 : 9;
+                map.flyTo([city.lat, city.lng], targetZoom, { duration: 1.2 });
+            }
+        }
+
+        // Search Form Submission Handler
+        document.getElementById('search-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const input = document.getElementById('search-input').value.trim().toLowerCase();
+            
+            if (!input) return;
+
+            // Check if city exists in local preset database
+            if (citiesData[input]) {
+                selectCity(input);
+                showToast(`Exibindo dados para ${citiesData[input].name}`);
+            } else {
+                const normalizedKey = Object.keys(citiesData).find(k => k.includes(input) || input.includes(k));
+                if (normalizedKey) {
+                    selectCity(normalizedKey);
+                    showToast(`Exibindo dados para ${citiesData[normalizedKey].name}`);
+                } else {
+                    simulateUnknownCityWeather(input);
+                }
+            }
+            
+            // Unfocus input on mobile search
+            document.getElementById('search-input').blur();
+        });
+
+        function simulateUnknownCityWeather(cityNameRaw) {
+            const cityName = cityNameRaw.charAt(0).toUpperCase() + cityNameRaw.slice(1);
+            
+            const fakeTemp = Math.floor(Math.random() * 15) + 20;
+            const fakeMax = fakeTemp + Math.floor(Math.random() * 4) + 1;
+            const fakeMin = fakeTemp - Math.floor(Math.random() * 5) - 1;
+            const fakeHumidity = `${Math.floor(Math.random() * 40) + 50}%`;
+            const fakeWind = `${Math.floor(Math.random() * 15) + 5} km/h`;
+
+            const fakeLat = -14.2350 + (Math.random() - 0.5) * 15;
+            const fakeLng = -51.9253 + (Math.random() - 0.5) * 15;
+
+            const newCity = {
+                name: cityName,
+                state: "Brasil",
+                lat: fakeLat,
+                lng: fakeLng,
+                temp: fakeTemp,
+                max: fakeMax,
+                min: fakeMin,
+                humidity: fakeHumidity,
+                wind: fakeWind,
+                condition: "Parcialmente Ensolarado",
+                iconClass: "fa-solid fa-cloud-sun text-amber-400"
+            };
+
+            const customIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: `<div class="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-lg border-2 border-white">
+                         <i class="fa-solid fa-location-dot text-xs"></i>
+                       </div>`,
+                iconSize: [32, 32],
+                iconAnchor: [16, 32]
+            });
+
+            L.marker([fakeLat, fakeLng], { icon: customIcon }).addTo(map)
+             .bindTooltip(`<b>${cityName}</b><br>${fakeTemp}°C`, { direction: 'top', offset: [0, -28] });
+
+            updateWeatherPanel(newCity);
+            const targetZoom = window.innerWidth < 640 ? 7 : 8;
+            map.flyTo([fakeLat, fakeLng], targetZoom, { duration: 1.2 });
+            showToast(`Localização simulada para "${cityName}"`);
+        }
+
+        function resetToBrazil() {
+            const initialZoom = window.innerWidth < 640 ? 3.5 : 4;
+            map.flyTo([-14.2350, -51.9253], initialZoom, { duration: 1.2 });
+            updateWeatherPanel(citiesData["brasilia"]);
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.textContent = message;
+            
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

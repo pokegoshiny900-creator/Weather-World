@@ -1,0 +1,161 @@
+/* ==========================================================================
+   Weather Brasil - CSS Customizado
+   ========================================================================== */
+
+/* Font Family & Base Settings */
+body {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+}
+
+/* Map Container */
+#map {
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+}
+
+/* Glassmorphism Panel Overlay */
+.glass-panel {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+}
+
+.glass-modal {
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+/* Leaflet Custom Controls Overrides */
+.leaflet-touch .leaflet-control-layers, 
+.leaflet-touch .leaflet-control-zoom {
+    border: none !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+}
+
+.leaflet-control-zoom a {
+    background-color: rgba(255, 255, 255, 0.9) !important;
+    color: #0f172a !important;
+    transition: background-color 0.2s ease;
+}
+
+.leaflet-control-zoom a:hover {
+    background-color: #ffffff !important;
+    color: #0284c7 !important;
+}
+
+/* Custom Div Icon Marker Pulse & Styling */
+.marker-pin-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.marker-pulse {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background-color: rgba(2, 132, 199, 0.4);
+    animation: pulse-ring 2s infinite cubic-bezier(0.455, 0.03, 0.515, 0.955);
+}
+
+@keyframes pulse-ring {
+    0% {
+        transform: scale(0.95);
+        opacity: 0.8;
+    }
+    50% {
+        transform: scale(1.4);
+        opacity: 0.2;
+    }
+    100% {
+        transform: scale(0.95);
+        opacity: 0.8;
+    }
+}
+
+/* Custom Scrollbar */
+.custom-scroll::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+
+.custom-scroll::-webkit-scrollbar-track {
+    background: rgba(241, 245, 249, 0.5);
+    border-radius: 4px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.6);
+    border-radius: 4px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(2, 132, 199, 0.8);
+}
+
+/* Mobile Drawer Transition */
+.mobile-panel-transition {
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Card Update Flash Animation */
+@keyframes highlight-flash {
+    0% {
+        box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.8);
+    }
+    50% {
+        box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.4);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+    }
+}
+
+.card-flash {
+    animation: highlight-flash 0.6s ease-out;
+}
+
+/* Tooltip Customization for Leaflet */
+.leaflet-tooltip-custom {
+    background: rgba(15, 23, 42, 0.9) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: 8px !important;
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2) !important;
+}
+
+.leaflet-tooltip-custom::before {
+    border-top-color: rgba(15, 23, 42, 0.9) !important;
+}
+
+/* Weather Icon Animation */
+.weather-icon-bounce {
+    animation: float-icon 3s ease-in-out infinite;
+}
+
+@keyframes float-icon {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-4px);
+    }
+}
+
+/* Search Dropdown Scroll Tweaks */
+#search-dropdown {
+    max-height: 240px;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
